@@ -1,11 +1,3 @@
-{# this block is commented out ...
-{{ config(
-    materialized='external',
-    location="s3://warehouse/gold/weather_data/historical_location_weather_extremes.parquet",
-    format='parquet'
-) }}
-#}
-
 {{ config(
     materialized='external',
     location="s3://warehouse/gold/weather_data/historical_location_weather_extremes",

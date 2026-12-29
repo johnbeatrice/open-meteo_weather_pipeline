@@ -4,8 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-# Update this import to match your exact module & entry-point function name
-from include.ingestion.extract_weather_api import run_ingestion
+from include.scripts.ingest_weather_api import extract_and_insert_weather
 
 
 @pytest.fixture
@@ -17,22 +16,22 @@ def sample_open_meteo_payload():
             "longitude": -118.24,
             "elevation": 89.0,
             "timezone": "GMT",
-            "hourly": {
+            "hourly": { 
                 "time": ["2026-12-20T00:00", "2026-12-20T01:00"],
                 "temperature_2m": [18.5, 17.9],
                 "precipitation": [0.0, 0.0],
-                "weather_code":,
-            },
+                "weather_code": []
+            }
         }
     ]
 
 
-@patch("include.ingestion.extract_weather_api.boto3.client")
-@patch("include.ingestion.extract_weather_api.requests.get")
-def test_run_ingestion_dual_writes_archive_and_latest(
+@patch("include.scripts.ingest_weather_api.boto3.client")
+@patch("include.scripts.ingest_weather_api.requests.get")
+def test_extract_and_insert_weather_dual_writes_archive_and_latest(
     mock_get, mock_boto_client, sample_open_meteo_payload, monkeypatch
 ):
-    """Verifies API data is uploaded to both the Hive-partitioned archive path and _latest pointer."""
+    """Verifies API data is uploaded to both the Hive-partitioned archive path and _latest file."""
     monkeypatch.setenv("MINIO_ROOT_USER", "testuser")
     monkeypatch.setenv("MINIO_ROOT_PASSWORD", "testpass")
     monkeypatch.setenv("S3_ENDPOINT", "localhost:9000")
@@ -48,7 +47,7 @@ def test_run_ingestion_dual_writes_archive_and_latest(
     mock_s3 = MagicMock()
     mock_boto_client.return_value = mock_s3
 
-    run_ingestion()
+    extract_and_insert_weather()
 
     # Verify API was called
     mock_get.assert_called_once()
@@ -60,23 +59,19 @@ def test_run_ingestion_dual_writes_archive_and_latest(
     assert "bronze/weather_data/" in put_kwargs["Key"]
     assert json.loads(put_kwargs["Body"]) == sample_open_meteo_payload
 
-    # Verify either a second put_object or copy_object updated the _latest pointer
-    wrote_latest_via_put = any(
-        "_latest/" in call.kwargs.get("Key", "")
-        for call in mock_s3.put_object.call_args_list
-    )
+    # Verify the copy_object updated the _latest pointer
     wrote_latest_via_copy = any(
         "_latest/" in call.kwargs.get("Key", "")
         for call in mock_s3.copy_object.call_args_list
     )
-    assert wrote_latest_via_put or wrote_latest_via_copy, (
-        "Expected dual-write to update the _latest/ pointer file in MinIO."
+    assert wrote_latest_via_copy, (
+        "Expected copy statement to update the _latest/ pointer file in MinIO/Silo."
     )
 
 
-@patch("include.ingestion.extract_weather_api.boto3.client")
-@patch("include.ingestion.extract_weather_api.requests.get")
-def test_run_ingestion_raises_on_api_failure(mock_get, mock_boto_client, monkeypatch):
+@patch("include.scripts.ingest_weather_api.boto3.client")
+@patch("include.scripts.ingest_weather_api.requests.get")
+def test_extract_and_insert_weather_raises_error_on_api_failure(mock_get, mock_boto_client, monkeypatch):
     """Ensures HTTP errors bubble up so Airflow marks the task failed and triggers retries."""
     monkeypatch.setenv("MINIO_ROOT_USER", "testuser")
     monkeypatch.setenv("MINIO_ROOT_PASSWORD", "testpass")
@@ -90,7 +85,7 @@ def test_run_ingestion_raises_on_api_failure(mock_get, mock_boto_client, monkeyp
     mock_boto_client.return_value = mock_s3
 
     with pytest.raises(requests.exceptions.HTTPError):
-        run_ingestion()
+        extract_and_insert_weather()
 
     # Ensure no empty or broken file was uploaded to S3 when the API failed
     mock_s3.put_object.assert_not_called()

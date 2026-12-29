@@ -48,7 +48,6 @@ x-airflow-common:
       condition: service_completed_successfully
 
 
-
 services:
 # Build the dbt image that airflow will later reference to spin up ephemeral dbt containers
   dbt-image-builder:
@@ -130,7 +129,6 @@ services:
       exit 0;
       "
 
-    
 # The Iceberg REST Catalog Server (In-Memory)
   iceberg-catalog:
     image: apache/iceberg-rest-fixture:1.10.1
@@ -256,6 +254,30 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
+
+# ==========================================
+# STREAMLIT (visualizations/dashboard)
+# ==========================================
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamlit
+    image: custom-streamlit:latest
+    pull_policy: build
+    ports:
+      - "8501:8501"
+    environment:
+      S3_ENDPOINT: ${S3_ENDPOINT:-silo-warehouse:9000}
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - ./visualizations:/app   # Live-reloads app.py edits without rebuilding
+    networks:
+      - my-docker-network
+    depends_on:
+      silo-warehouse:
+        condition: service_healthy
 
 
 # ==========================================
