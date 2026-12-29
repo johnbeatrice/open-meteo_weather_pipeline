@@ -1,0 +1,37 @@
+# dbt_project.yml is the mandatory root configuration file that defines a dbt project, 
+# tells dbt where to find project files, and sets default build behaviors for models and other resources
+
+
+name: 'open_meteo_weather_pipeline'
+version: '1.0.0'
+config-version: 2
+
+# This must match the top-level profile key in your profiles.yml
+profile: 'open_meteo_weather_pipeline'
+
+# Directories where dbt looks for your files
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+# Folders deleted when you run `dbt clean`
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Default materialization settings by folder
+models:
+  my_dbt_project:
+    staging:  # Targets all .sql files inside models/staging/
+    # Tells dbt to build every staging model as a lightweight SQL view by default. 
+    # (The + prefix is required in dbt_project.yml to distinguish a configuration setting from a subfolder name).
+      +materialized: view     # Lightweight views for initial JSON parsing
+    silver:  # Targets all .sql files inside models/silver/
+    # Tells dbt to materialize every silver model as a physical table by default 
+    # (which you can change to external if writing Parquet files directly to MinIO).
+      +materialized: table    # Physical tables (or change to 'external' for Parquet)
+flags:
+  require_generic_test_arguments_property: true

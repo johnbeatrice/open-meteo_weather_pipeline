@@ -7,7 +7,58 @@
 # Run "docker compose up -d"
 # check http://localhost:9001 in browser ad log in with Silo credentials to confirm the "warehouse" path/bucket was created in the s3 container
 
+x-airflow-common:
+  &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile.airflow
+  image: custom-airflow:latest
+  pull_policy: build
+  networks:
+    - my-docker-network
+  environment:
+    &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow}@postgres/${POSTGRES_DB:-airflow}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+    AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_API_SECRET_KEY}
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    # Project & MinIO/Silo S3 variables for Python (boto3) and dbt-duckdb
+    PYTHONPATH: /opt/airflow
+    MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    S3_ENDPOINT: ${S3_ENDPOINT}
+    AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+    AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./include:/opt/airflow/include
+    - ./dbt:/opt/airflow/dbt
+    - airflow-logs:/opt/airflow/logs
+  # this user syntax should be compatible with both OrbStack and Docker Desktop
+  user: "${AIRFLOW_UID:-50000}:0"
+  depends_on:
+    postgres:
+      condition: service_healthy
+    silo-warehouse-initializer:
+      condition: service_completed_successfully
+
+
+
 services:
+# Build the dbt image that airflow will later reference to spin up ephemeral dbt containers
+  dbt-image-builder:
+      build:
+        context: .
+        dockerfile: Dockerfile.dbt
+      image: custom-dbt:latest
+      entrypoint: ["true"]
+      restart: "no"
+
 # S3 bucket
   silo-warehouse:
     image: docker.io/pgsty/silo:RELEASE.2026-10-18T00-00-00Z
@@ -80,8 +131,6 @@ services:
       "
 
     
-
-
 # The Iceberg REST Catalog Server (In-Memory)
   iceberg-catalog:
     image: apache/iceberg-rest-fixture:1.10.1
@@ -96,10 +145,10 @@ services:
         condition: service_completed_successfully # Iceberg ONLY starts after the bucket is guaranteed to exist
     environment:
       # Directs Iceberg to store its actual data files in our local MinIO container
-      CATALOG_WAREHOUSE: s3://warehouse/
-      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_WAREHOUSE: ${CATALOG_WAREHOUSE}
+      CATALOG_IO__IMPL: ${CATALOG_IO__IMPL}
       # Points the internal catalog framework to the MinIO container endpoint
-      CATALOG_S3_ENDPOINT: http://silo-warehouse:9000
+      CATALOG_S3_ENDPOINT: ${S3_ENDPOINT}
       CATALOG_S3_PATH_STYLE_ACCESS: true
     # aws connection credentials for s3 bucket
       AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
@@ -110,12 +159,120 @@ services:
     # Health check ?
     # the apache/iceberg-rest-fixture:1.10.1 image comes with its own internal healthcheck
 
+
+# ==========================================
+# AIRFLOW 3 (LocalExecutor Stack)
+# ==========================================
+
+  postgres:
+    image: postgres:16
+    networks:
+      - my-docker-network
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airflow}
+      POSTGRES_DB: ${POSTGRES_DB:-airflow}
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-airflow}"]
+      interval: 5s
+      retries: 5
+      start_period: 5s
+
+  airflow-initializer:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username "${AIRFLOW_ADMIN_USER:-admin}" \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com \
+          --password "${AIRFLOW_ADMIN_PASSWORD:-admin}" || true
+    restart: "no"
+
+  airflow-api-server:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    # write the airflow username and password to the container so it is not randomly generated
+    command:
+      - -c
+      - |
+        echo '{"${AIRFLOW_ADMIN_USER:-admin}": "${AIRFLOW_ADMIN_PASSWORD:-admin}"}' > /opt/airflow/simple_auth_manager_passwords.json
+        chmod 600 /opt/airflow/simple_auth_manager_passwords.json
+        exec airflow api-server
+    environment:
+      <<: *airflow-common-env
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "${AIRFLOW_ADMIN_USER:-admin}:ADMIN"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/simple_auth_manager_passwords.json
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    depends_on:
+      airflow-initializer:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: unless-stopped
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./include:/opt/airflow/include
+      - airflow-logs:/opt/airflow/logs
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      airflow-api-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    restart: unless-stopped
+    depends_on:
+      airflow-initializer:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+
+# ==========================================
+# Docker Volumes / Networks
+# ==========================================
+
 volumes:
 # Persists the raw S3 bucket
   silo-warehouse-data:
 # Persists the Iceberg catalog namespace and table registration state
   iceberg-metadata:
+# airflow
+  postgres-db-volume:
+  airflow-logs:
 
 networks:
   my-docker-network:
+    name: my-docker-network
     driver: bridge
+

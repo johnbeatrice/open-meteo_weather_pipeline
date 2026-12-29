@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: open_meteo
+    tables:
+      - name: daily_forecast
+        config:
+          meta:
+            external_location: "read_json_auto('s3://warehouse/bronze/weather_data/_latest/weather_la_to_chi_latest.json')"

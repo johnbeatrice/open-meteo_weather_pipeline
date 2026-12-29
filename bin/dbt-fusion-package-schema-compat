@@ -1,0 +1,6 @@
+#!/Users/johnbeatrice/codes/open-meteo_weather_pipeline/bin/python3
+import sys
+from dbt_fusion_package_tools.check_parse_conformance import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())

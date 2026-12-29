@@ -1,0 +1,50 @@
+# profiles.yml stores the connection details, authentication credentials, 
+# and environment targets dbt uses to connect to your database or data warehouse. 
+# It separates connection and environment settings from your SQL models and dbt_project.yml configuration.
+
+
+open_meteo_weather_pipeline:
+  # Runs 'dev' locally out of the box; Airflow/Docker overrides with DBT_TARGET=prod
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+  # code to be executed during development
+    dev:
+      type: duckdb
+      path: ':memory:'  # Stateless compute; no local .duckdb file created because tracking metadata is handled by the iceberg catalog
+      threads: 4
+      extensions:
+        - httpfs
+        - parquet # Note: This is now built into modern DuckDB versions, though keeping it listed is harmless
+      secrets:
+        - type: s3
+          provider: config
+          key_id: "{{ env_var('MINIO_ROOT_USER') }}"
+          secret: "{{ env_var('MINIO_ROOT_PASSWORD') }}"
+          # Uncomment the two lines below if using local MinIO instead of AWS S3:
+          endpoint: "{{ env_var('S3_ENDPOINT') }}"
+          use_ssl: false
+          # "url_style: path" is required becaue DuckDB assumes your server supports wildcard DNS subdomains (which real AWS S3 does). 
+          # However, local MinIO instances do not have wildcard DNS configured, so my-bucket.localhost fails to resolve 
+          # or throws a bucket-not-found error. (duckdb default format is http://my-bucket.localhost)
+          url_style: path
+
+  # code to be executed in production
+    prod:
+      type: duckdb
+      path: ':memory:'  # Stateless compute; no local .duckdb file created because tracking metadata is handled by the iceberg catalog
+      threads: 4
+      extensions:
+        - httpfs
+        - parquet # Note: This is now built into modern DuckDB versions, though keeping it listed is harmless
+      secrets:
+        - type: s3
+          provider: config
+          key_id: "{{ env_var('MINIO_ROOT_USER') }}"
+          secret: "{{ env_var('MINIO_ROOT_PASSWORD') }}"
+          # Uncomment the two lines below if using local MinIO instead of AWS S3:
+          endpoint: "{{ env_var('S3_ENDPOINT') }}"
+          use_ssl: false
+          # "url_style: path" is required becaue DuckDB assumes your server supports wildcard DNS subdomains (which real AWS S3 does). 
+          # However, local MinIO instances do not have wildcard DNS configured, so my-bucket.localhost fails to resolve 
+          # or throws a bucket-not-found error. (duckdb default format is http://my-bucket.localhost)
+          url_style: path

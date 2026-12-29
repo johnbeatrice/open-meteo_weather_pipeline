@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+
+WORKDIR /usr/app/dbt
+RUN pip install --no-cache-dir dbt-duckdb==1.10.0
+
+# Note: Including COPY dbt/ /usr/app/dbt/ and RUN dbt deps 
+# pre-installs dbt_utils into the image at build time so 
+# ephemeral DockerOperator containers start immediately without downloading packages on every run.
+COPY dbt/ /usr/app/dbt/
+RUN dbt deps

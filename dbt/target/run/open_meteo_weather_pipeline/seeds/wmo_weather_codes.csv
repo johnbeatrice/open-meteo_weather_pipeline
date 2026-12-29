@@ -1,0 +1,13 @@
+
+    
+    
+    
+    create table "memory"."main"."wmo_weather_codes" ("wmo_code" integer,"description" text)
+  ;
+    -- dbt seed --
+    
+          COPY "memory"."main"."wmo_weather_codes" FROM '/Users/johnbeatrice/codes/open-meteo_weather_pipeline/dbt/seeds/wmo_weather_codes.csv' (FORMAT CSV, HEADER TRUE, DELIMITER ',')
+        
+
+;
+  

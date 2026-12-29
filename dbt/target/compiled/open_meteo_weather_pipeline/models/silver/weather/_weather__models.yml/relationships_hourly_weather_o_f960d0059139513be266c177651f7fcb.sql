@@ -1,0 +1,25 @@
+
+    
+    
+
+with child as (
+    select weather_location_id as from_field
+    from "memory"."main"."hourly_weather_observations"
+    where weather_location_id is not null
+),
+
+parent as (
+    select weather_location_id as to_field
+    from "memory"."main"."weather_locations"
+)
+
+select
+    from_field
+
+from child
+left join parent
+    on child.from_field = parent.to_field
+
+where parent.to_field is null
+
+

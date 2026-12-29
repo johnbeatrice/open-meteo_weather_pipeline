@@ -1,0 +1,1 @@
+SELECT count(*) FROM read_parquet('s3://warehouse/gold/weather_data/historical_location_weather_extremes/observation_date_utc=2026-12-06/*.parquet', hive_partitioning=true)

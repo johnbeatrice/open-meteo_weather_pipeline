@@ -1,0 +1,98 @@
+version: 2
+
+models:
+  - name: weather_locations
+    description: >
+      Normalized 3NF dimension table of distinct geographic waypoints along the
+      LA-to-Chicago freight corridor.
+    columns:
+      - name: weather_location_id
+        description: Surrogate primary key hashed from latitude and longitude.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: latitude
+        description: Waypoint latitude in decimal degrees.
+        data_tests:
+          - not_null
+
+      - name: longitude
+        description: Waypoint longitude in decimal degrees.
+        data_tests:
+          - not_null
+
+      - name: timezone
+        description: Timezone identifier for the waypoint.
+        data_tests:
+          - not_null
+
+      - name: elevation_m
+        description: Waypoint elevation above sea level in meters.
+        data_tests:
+          - not_null
+
+      - name: dbt_updated_at_utc
+        description: Audit timestamp indicating when dbt materialized this batch.
+        data_tests:
+          - not_null
+
+  - name: hourly_weather_observations
+    description: >
+      Normalized 3NF fact table containing hourly weather observations for each
+      waypoint along the LA-to-Chicago corridor, linked to location and WMO code dimensions.
+    columns:
+      - name: hourly_weather_observation_id
+        description: Surrogate primary key carried forward from stg_hourly_weather.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: weather_location_id
+        description: Foreign key referencing weather_locations (hashed from latitude and longitude).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('weather_locations')
+                field: weather_location_id
+
+      - name: weather_code
+        description: Foreign key referencing WMO weather interpretation codes in weather_codes.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('weather_codes')
+                field: wmo_code
+
+      - name: time_utc
+        description: Hourly observation timestamp in UTC.
+        data_tests:
+          - not_null
+
+      - name: dbt_updated_at_utc
+        description: Audit timestamp indicating when dbt materialized this batch.
+        data_tests:
+          - not_null
+
+  - name: weather_codes
+    description: >
+      Normalized 3NF dimension lookup table mapping WMO numeric weather codes
+      to human-readable weather descriptions.
+    columns:
+      - name: wmo_code
+        description: Primary key representing the standard WMO numeric weather code.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: description
+        description: Human-readable weather condition description corresponding to the WMO code.
+        data_tests:
+          - not_null
+
+      - name: dbt_updated_at_utc
+        description: Audit timestamp indicating when dbt materialized this batch.
+        data_tests:
+          - not_null

@@ -1,0 +1,137 @@
+version: 2
+
+
+
+models:
+  - name: stg_hourly_weather
+    description: >
+      Flattened hourly weather forecast data ingested from the latest Open-Meteo
+      Bronze JSON payload for waypoints along the LA-to-Chicago freight corridor.
+    columns:
+      - name: weather_forecast_pk
+        description: Surrogate primary key hashed from latitude, longitude, and forecast_timestamp_utc.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: latitude
+        description: Waypoint latitude in decimal degrees.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -90
+                max_value: 90
+      - name: longitude
+        description: Waypoint longitude in decimal degrees.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -180
+                max_value: 180
+      - name: elevation_m
+        description: Waypoint elevation above sea level in meters.
+        data_tests:
+          - not_null
+
+      - name: timezone
+        description: Timezone identifier returned by Open-Meteo (standardized to UTC/GMT).
+        data_tests:
+          - not_null
+
+      - name: forecast_timestamp_utc
+        description: Hourly forecast timestamp in UTC.
+        data_tests:
+          - not_null
+
+      - name: temperature_2m_c
+        description: Air temperature at 2 meters above ground in degrees Celsius.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -90
+                max_value: 60
+      - name: precipitation_mm
+        description: Total hourly precipitation (rain, showers, snow) in millimeters.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: snowfall_cm
+        description: Hourly snowfall amount in centimeters.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: snow_depth_m
+        description: Snow depth on the ground in meters.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: weather_code
+        description: WMO numeric weather interpretation code.
+        data_tests:
+          - not_null
+
+      - name: visibility_m
+        description: Viewing distance in meters.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: dew_point_2m_c
+        description: Dew point temperature at 2 meters above ground in degrees Celsius.
+        data_tests:
+          - not_null
+
+      - name: relative_humidity_2m_pct
+        description: Relative humidity at 2 meters above ground as a percentage (0-100).
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+          - dbt_utils.accepted_range:
+              config:
+                severity: warn
+
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: wind_speed_10m_kmh
+        description: Wind speed at 10 meters above ground in kilometers per hour.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: wind_gusts_10m_kmh
+        description: Maximum wind gusts at 10 meters above ground in kilometers per hour.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: wind_direction_10m_deg
+        description: Wind direction at 10 meters above ground in meteorological degrees (0-360).
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+          - dbt_utils.accepted_range:
+              config:
+                severity: warn
+
+              arguments:
+                min_value: 0
+                max_value: 360
+      - name: dbt_updated_at_utc
+        description: Audit timestamp indicating when dbt materialized this batch.
+        data_tests:
+          - not_null

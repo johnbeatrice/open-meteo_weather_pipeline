@@ -1,0 +1,5 @@
+# dbt packages here
+packages:
+# dbt_utils for generate_surrogate_key method to deterministically hash a primary key
+  - package: dbt-labs/dbt_utils
+    version: 1.4.2

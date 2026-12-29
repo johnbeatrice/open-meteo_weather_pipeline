@@ -1,0 +1,18 @@
+[0m12:28:09.871747 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'start', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x104c1bd00>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x1076b3220>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x1076b3550>]}
+
+
+============================== 12:28:09.874135 | c400f4ed-2b68-4a67-a59b-cd55ba8345d7 ==============================
+[0m12:28:09.874135 [info ] [MainThread]: Running with dbt=1.10.23
+[0m12:28:09.874451 [debug] [MainThread]: running dbt with arguments {'log_path': 'logs', 'cache_selected_only': 'False', 'warn_error': 'None', 'use_experimental_parser': 'False', 'warn_error_options': 'WarnErrorOptionsV2(error=[], warn=[], silence=[])', 'log_format': 'default', 'version_check': 'True', 'indirect_selection': 'eager', 'static_parser': 'True', 'invocation_command': 'dbt deps', 'use_colors': 'True', 'debug': 'False', 'printer_width': '80', 'write_json': 'True', 'profiles_dir': '/Users/johnbeatrice/.dbt', 'fail_fast': 'False', 'send_anonymous_usage_stats': 'True', 'target_path': 'None', 'quiet': 'False', 'partial_parse': 'True', 'empty': 'None', 'introspect': 'True', 'no_print': 'None', 'log_cache_events': 'False'}
+[0m12:28:09.874657 [info ] [MainThread]: This version of dbt is deprecated and no longer receives regular patches, including for known bugs. We recommend upgrading to a newer supported version of dbt: https://docs.getdbt.com/docs/dbt-versions
+[0m12:28:09.874853 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'deprecated_version_invocation', 'label': 'c400f4ed-2b68-4a67-a59b-cd55ba8345d7', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x104c1bd00>]}
+[0m12:28:09.875306 [error] [MainThread]: Encountered an error:
+Runtime Error
+  No dbt_project.yml found at expected path /Users/johnbeatrice/codes/open-meteo_weather_pipeline/dbt_project.yml
+  Verify that each entry within packages.yml (and their transitive dependencies) contains a file named dbt_project.yml
+  
+[0m12:28:09.887173 [debug] [MainThread]: Resource report: {"command_name": "deps", "command_success": false, "command_wall_clock_time": 0.056055333, "process_in_blocks": "0", "process_kernel_time": 0.105449, "process_mem_max_rss": "99909632", "process_out_blocks": "0", "process_user_time": 0.804391}
+[0m12:28:09.887401 [debug] [MainThread]: Command `dbt deps` failed at 12:28:09.887350 after 0.06 seconds
+[0m12:28:09.888336 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'end', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x104c1bd00>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x107692f40>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x107692fa0>]}
+[0m12:28:09.888516 [debug] [MainThread]: Flushing usage events
+[0m12:28:10.201980 [debug] [MainThread]: An error was encountered while trying to flush usage events

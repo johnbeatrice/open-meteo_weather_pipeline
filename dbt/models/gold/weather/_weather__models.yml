@@ -1,0 +1,149 @@
+version: 2
+
+models:
+  - name: daily_location_weather
+    description: >
+      Denormalized Gold hourly weather table joining observations, locations, and WMO
+      weather descriptions. Enriched with US imperial unit conversions, time-of-day
+      buckets, and weighted driving hazard risk scoring for freight operations.
+    columns:
+      - name: hourly_weather_observation_id
+        description: Primary key confirming 1:1 grain preservation after joining Silver dimensions.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: weather_location_id
+        description: Foreign key identifier for the corridor waypoint.
+        data_tests:
+          - not_null
+
+      - name: time_utc
+        description: Hourly observation timestamp in UTC.
+        data_tests:
+          - not_null
+
+      - name: observation_date_utc
+        description: Calendar date of the observation in UTC.
+        data_tests:
+          - not_null
+
+      - name: hour_of_day_utc
+        description: Hour of the day in UTC (0-23).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 23
+
+      - name: time_of_day
+        description: Categorical time-of-day bucket derived from hour_of_day_utc.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Night', 'Morning', 'Afternoon', 'Evening']
+
+      - name: weather_description
+        description: Human-readable WMO weather description (defaults to 'Unknown' if unmapped).
+        data_tests:
+          - not_null
+
+      - name: hazard_risk_score
+        description: Weighted composite driving risk score (0 to 40 points across visibility, wind gusts, snowfall, and ice).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 40
+
+      - name: is_hazardous_driving
+        description: Boolean flag indicating whether hazard_risk_score meets or exceeds the Caution threshold (>= 5).
+        data_tests:
+          - not_null
+
+      - name: driving_hazard_severity
+        description: Categorical driving severity rating derived from hazard_risk_score.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Normal', 'Caution', 'Severe']
+
+      - name: dbt_updated_at_utc
+        description: Audit timestamp indicating when dbt materialized this batch.
+        data_tests:
+          - not_null
+
+  - name: historical_location_weather_extremes
+    description: >
+      Hive-partitioned Gold daily weather rollup per corridor waypoint and UTC date,
+      capturing daily weather extremes, seasonal attributes, and driving hazard summaries.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - weather_location_id
+              - observation_date_utc
+    columns:
+      - name: historical_location_extreme_id
+        description: Surrogate primary key hashed from weather_location_id and observation_date_utc.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: weather_location_id
+        description: Foreign key identifier for the corridor waypoint.
+        data_tests:
+          - not_null
+
+      - name: observation_date_utc
+        description: UTC date of the daily summary (also serves as the Hive partition key).
+        data_tests:
+          - not_null
+
+      - name: season
+        description: Meteorological season derived from observation_month.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Winter', 'Spring', 'Summer', 'Fall']
+
+      - name: observed_hours_count
+        description: Number of hourly forecast records aggregated into the daily rollup (1-24).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 24
+
+      - name: max_hourly_hazard_risk_score
+        description: Peak hourly hazard_risk_score recorded for the location on that date (0-40).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 40
+
+      - name: had_hazardous_driving_conditions
+        description: Boolean flag indicating whether at least one hour reached Caution or Severe status.
+        data_tests:
+          - not_null
+
+      - name: worst_daily_hazard_severity
+        description: Peak driving hazard severity classification reached on that date.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Normal', 'Caution', 'Severe']
+
+      - name: dbt_updated_at_utc
+        description: Audit timestamp indicating when dbt materialized this batch.
+        data_tests:
+          - not_null
