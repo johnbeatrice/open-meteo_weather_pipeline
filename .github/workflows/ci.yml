@@ -30,8 +30,28 @@ jobs:
             requests \
             pytest
 
+            # Step name displayed in the GitHub Actions UI
       - name: Run pytest
+        # Environment variables injected into this step's shell session
         env:
+          # Allows Python and pytest to import modules from the repository root (e.g., include/, dags/)
           PYTHONPATH: .
+          # Redirects Airflow's default directory from ~/airflow to a clean temporary folder
+          AIRFLOW_HOME: /tmp/airflow
+          # Points Airflow's metadata DB to an ephemeral SQLite file (4 slashes = absolute path on Linux)
+          AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////tmp/airflow/airflow.db
+          # Prevents Airflow from loading built-in example DAGs, speeding up DB setup and keeping tests clean
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+        # Multi-line shell script executed sequentially on the runner
         run: |
+          # Create the temporary Airflow home directory if it does not already exist
+          mkdir -p /tmp/airflow
+          # Initialize the SQLite database and create Airflow 3.0.0's required metadata tables
+          airflow db migrate
+          # Discover and execute all unit and DAG integrity tests inside the tests/ directory
           pytest tests/
+
+
+
+
+
