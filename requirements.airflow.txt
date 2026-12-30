@@ -1,0 +1,4 @@
+apache-airflow-providers-docker
+boto3==1.42.97
+requests
+pytest
